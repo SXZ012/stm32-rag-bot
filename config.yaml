@@ -1,0 +1,246 @@
+# STM32 RAG 项目配置文件
+# ========================
+# 换芯片/换手册时，只需修改此文件的以下部分：
+#   1. chip_info         → 芯片型号
+#   2. peripherals       → 外设基地址/总线/时钟使能
+#   3. term_mapping      → 中文术语→英文映射
+#   4. reverse_term_mapping → 英文术语→中文反向映射
+#   5. module_expansions → BM25 模块检索关键词
+#
+# 其余代码（检索、重排、prompt、界面）完全通用，无需改动。
+
+chip_info:
+  name: "STM32F407"
+  family: "STM32F405xx/07xx"
+  reference_manual: "RM0090"
+  max_sysclk_mhz: 168
+
+# 外设知识库（自动注入 prompt，防止模型读错内存映射表）
+# 格式：外设名: { bus, base, clock_reg, clock_bit }
+peripherals:
+  # === AHB1 ===
+  GPIOA: {bus: AHB1, base: "0x4002 0000", clock_reg: RCC_AHB1ENR, clock_bit: "bit 0 (GPIOAEN)"}
+  GPIOB: {bus: AHB1, base: "0x4002 0400", clock_reg: RCC_AHB1ENR, clock_bit: "bit 1 (GPIOBEN)"}
+  GPIOC: {bus: AHB1, base: "0x4002 0800", clock_reg: RCC_AHB1ENR, clock_bit: "bit 2 (GPIOCEN)"}
+  GPIOD: {bus: AHB1, base: "0x4002 0C00", clock_reg: RCC_AHB1ENR, clock_bit: "bit 3 (GPIODEN)"}
+  GPIOE: {bus: AHB1, base: "0x4002 1000", clock_reg: RCC_AHB1ENR, clock_bit: "bit 4 (GPIOEEN)"}
+  GPIOF: {bus: AHB1, base: "0x4002 1400", clock_reg: RCC_AHB1ENR, clock_bit: "bit 5 (GPIOFEN)"}
+  GPIOG: {bus: AHB1, base: "0x4002 1800", clock_reg: RCC_AHB1ENR, clock_bit: "bit 6 (GPIOGEN)"}
+  GPIOH: {bus: AHB1, base: "0x4002 1C00", clock_reg: RCC_AHB1ENR, clock_bit: "bit 7 (GPIOHEN)"}
+  GPIOI: {bus: AHB1, base: "0x4002 2000", clock_reg: RCC_AHB1ENR, clock_bit: "bit 8 (GPIOIEN)"}
+  DMA1:  {bus: AHB1, base: "0x4002 6000", clock_reg: RCC_AHB1ENR, clock_bit: "bit 21 (DMA1EN)"}
+  DMA2:  {bus: AHB1, base: "0x4002 6400", clock_reg: RCC_AHB1ENR, clock_bit: "bit 22 (DMA2EN)"}
+  CRC:   {bus: AHB1, base: "0x4002 3000", clock_reg: RCC_AHB1ENR, clock_bit: "bit 12 (CRCEN)"}
+  ETH:   {bus: AHB1, base: "0x4002 8000", clock_reg: RCC_AHB1ENR, clock_bit: "bits 25/26/27 (ETHMACEN/ETHMACTXEN/ETHMACRXEN)"}
+  USB_OTG_HS: {bus: AHB1, base: "0x4004 0000", clock_reg: RCC_AHB1ENR, clock_bit: "bit 29 (OTGHSEN), bit 30 (OTGHSULPIEN)"}
+  # === AHB2 ===
+  DCMI:  {bus: AHB2, base: "0x5005 0000", clock_reg: RCC_AHB2ENR, clock_bit: "bit 0 (DCMIEN)"}
+  RNG:   {bus: AHB2, base: "0x5006 0800", clock_reg: RCC_AHB2ENR, clock_bit: "bit 6 (RNGEN)"}
+  USB_OTG_FS: {bus: AHB2, base: "0x5000 0000", clock_reg: RCC_AHB2ENR, clock_bit: "bit 7 (OTGFSEN)"}
+  # === APB1 ===
+  TIM2:  {bus: APB1, base: "0x4000 0000", clock_reg: RCC_APB1ENR, clock_bit: "bit 0 (TIM2EN)"}
+  TIM3:  {bus: APB1, base: "0x4000 0400", clock_reg: RCC_APB1ENR, clock_bit: "bit 1 (TIM3EN)"}
+  TIM4:  {bus: APB1, base: "0x4000 0800", clock_reg: RCC_APB1ENR, clock_bit: "bit 2 (TIM4EN)"}
+  TIM5:  {bus: APB1, base: "0x4000 0C00", clock_reg: RCC_APB1ENR, clock_bit: "bit 3 (TIM5EN)"}
+  TIM6:  {bus: APB1, base: "0x4000 1000", clock_reg: RCC_APB1ENR, clock_bit: "bit 4 (TIM6EN)"}
+  TIM7:  {bus: APB1, base: "0x4000 1400", clock_reg: RCC_APB1ENR, clock_bit: "bit 5 (TIM7EN)"}
+  TIM12: {bus: APB1, base: "0x4000 1800", clock_reg: RCC_APB1ENR, clock_bit: "bit 6 (TIM12EN)"}
+  TIM13: {bus: APB1, base: "0x4000 1C00", clock_reg: RCC_APB1ENR, clock_bit: "bit 7 (TIM13EN)"}
+  TIM14: {bus: APB1, base: "0x4000 2000", clock_reg: RCC_APB1ENR, clock_bit: "bit 8 (TIM14EN)"}
+  I2C1:  {bus: APB1, base: "0x4000 5400", clock_reg: RCC_APB1ENR, clock_bit: "bit 21 (I2C1EN)"}
+  I2C2:  {bus: APB1, base: "0x4000 5800", clock_reg: RCC_APB1ENR, clock_bit: "bit 22 (I2C2EN)"}
+  I2C3:  {bus: APB1, base: "0x4000 5C00", clock_reg: RCC_APB1ENR, clock_bit: "bit 23 (I2C3EN)"}
+  SPI2:  {bus: APB1, base: "0x4000 3800", clock_reg: RCC_APB1ENR, clock_bit: "bit 14 (SPI2EN)"}
+  SPI3:  {bus: APB1, base: "0x4000 3C00", clock_reg: RCC_APB1ENR, clock_bit: "bit 15 (SPI3EN)"}
+  USART2: {bus: APB1, base: "0x4000 4400", clock_reg: RCC_APB1ENR, clock_bit: "bit 17 (USART2EN)"}
+  USART3: {bus: APB1, base: "0x4000 4800", clock_reg: RCC_APB1ENR, clock_bit: "bit 18 (USART3EN)"}
+  UART4: {bus: APB1, base: "0x4000 4C00", clock_reg: RCC_APB1ENR, clock_bit: "bit 19 (UART4EN)"}
+  UART5: {bus: APB1, base: "0x4000 5000", clock_reg: RCC_APB1ENR, clock_bit: "bit 20 (UART5EN)"}
+  CAN1:  {bus: APB1, base: "0x4000 6400", clock_reg: RCC_APB1ENR, clock_bit: "bit 25 (CAN1EN)"}
+  CAN2:  {bus: APB1, base: "0x4000 6800", clock_reg: RCC_APB1ENR, clock_bit: "bit 26 (CAN2EN)"}
+  DAC:   {bus: APB1, base: "0x4000 7400", clock_reg: RCC_APB1ENR, clock_bit: "bit 29 (DACEN)"}
+  PWR:   {bus: APB1, base: "0x4000 7000", clock_reg: RCC_APB1ENR, clock_bit: "bit 28 (PWREN)"}
+  # === APB2 ===
+  TIM1:  {bus: APB2, base: "0x4001 0000", clock_reg: RCC_APB2ENR, clock_bit: "bit 0 (TIM1EN)"}
+  TIM8:  {bus: APB2, base: "0x4001 0400", clock_reg: RCC_APB2ENR, clock_bit: "bit 1 (TIM8EN)"}
+  TIM9:  {bus: APB2, base: "0x4001 4000", clock_reg: RCC_APB2ENR, clock_bit: "bit 16 (TIM9EN)"}
+  TIM10: {bus: APB2, base: "0x4001 4400", clock_reg: RCC_APB2ENR, clock_bit: "bit 17 (TIM10EN)"}
+  TIM11: {bus: APB2, base: "0x4001 4800", clock_reg: RCC_APB2ENR, clock_bit: "bit 18 (TIM11EN)"}
+  USART1: {bus: APB2, base: "0x4001 1000", clock_reg: RCC_APB2ENR, clock_bit: "bit 4 (USART1EN)"}
+  USART6: {bus: APB2, base: "0x4001 1400", clock_reg: RCC_APB2ENR, clock_bit: "bit 5 (USART6EN)"}
+  SPI1:  {bus: APB2, base: "0x4001 3000", clock_reg: RCC_APB2ENR, clock_bit: "bit 12 (SPI1EN)"}
+  ADC1:  {bus: APB2, base: "0x4001 2000", clock_reg: RCC_APB2ENR, clock_bit: "bit 8 (ADC1EN)"}
+  ADC2:  {bus: APB2, base: "0x4001 2100", clock_reg: RCC_APB2ENR, clock_bit: "bit 9 (ADC2EN)"}
+  ADC3:  {bus: APB2, base: "0x4001 2200", clock_reg: RCC_APB2ENR, clock_bit: "bit 10 (ADC3EN)"}
+  SDIO:  {bus: APB2, base: "0x4001 2C00", clock_reg: RCC_APB2ENR, clock_bit: "bit 11 (SDIOEN)"}
+  SYSCFG: {bus: APB2, base: "0x4001 3800", clock_reg: RCC_APB2ENR, clock_bit: "bit 14 (SYSCFGEN)"}
+  SAI:   {bus: APB2, base: "0x4001 5800", clock_reg: RCC_APB2ENR, clock_bit: "bit 22 (SAI1EN)"}
+  # === AHB3 ===
+  FSMC:  {bus: AHB3, base: "0xA000 0000", clock_reg: RCC_AHB3ENR, clock_bit: "bit 0 (FSMCEN)"}
+
+# 中文术语 → 英文关键词映射（BM25 搜索时自动扩展）
+term_mapping:
+  寄存器: "register"
+  基地址: "base address"
+  存储器: "memory"
+  外设: "peripheral"
+  时钟: "clock"
+  使能: "enable"
+  总线: "bus"
+  中断: "interrupt"
+  复位: "reset"
+  位: "bit"
+  模式: "mode"
+  端口: "port"
+  输入: "input"
+  输出: "output"
+  速度: "speed"
+  配置: "configuration"
+  状态: "status"
+  数据: "data"
+  地址: "address"
+  控制: "control"
+  定时器: "timer"
+  串口: "USART"
+  电源: "power"
+  电压: "voltage"
+  频率: "frequency"
+  引脚: "pin"
+  映射: "map"
+  区域: "region"
+  系统时钟: "SYSCLK"
+  振荡器: "oscillator"
+  最高: "maximum max"
+  典型: "typical"
+  晶振: "crystal oscillator HSE"
+  主频: "SYSCLK HCLK"
+  波特率: "baud rate"
+  挂载: "bus APB"
+  位宽: "bit width"
+  计数器: "counter"
+  预分频: "prescaler PSC"
+  自动重载: "auto-reload"
+  公式: "formula"
+  标准模式: "Sm standard mode 100 kHz"
+  快速模式: "Fm fast mode 400 kHz"
+  I2C: "I2C_CCR I2C_TRISE"
+  精度: "resolution bit"
+  分辨率: "resolution bit"
+  转换时间: "conversion time"
+  低功耗: "low-power Sleep Stop Standby"
+  睡眠: "Sleep mode"
+  停止: "Stop mode"
+  待机: "Standby mode"
+  唤醒: "wakeup"
+  分频: "prescaler divider PPRE"
+  PLL: "PLLSRC HSI HSE PLL source clock input"
+  输入时钟源: "input clock source PLLSRC HSI HSE"
+
+# 英文术语 → 中文反向映射（处理中英混合查询如 "GPIOF的clock enable"）
+reverse_term_mapping:
+  "clock enable": "时钟使能"
+  register: "寄存器"
+  frequency: "频率"
+  "baud rate": "波特率"
+  prescaler: "预分频"
+  counter: "计数器"
+  bus: "总线"
+  peripheral: "外设"
+  interrupt: "中断"
+  address: "地址"
+  mode: "模式"
+  output: "输出"
+  input: "输入"
+  speed: "速度"
+  configuration: "配置"
+  power: "电源"
+  timer: "定时器"
+  oscillator: "振荡器"
+  conversion: "转换"
+  resolution: "分辨率"
+  channel: "通道"
+  trigger: "触发"
+  formula: "公式"
+
+# BM25 模块扩展关键词（检测到触发词时注入，提升特定模块的检索召回率）
+module_expansions:
+  memory_map:
+    triggers: ["基地址", "存储器区域", "memory map"]
+    keywords: "memory map 0x4001 0x4002 0x5000"
+
+  clock:
+    triggers: ["系统时钟", "SYSCLK", "MHz", "频率", "主频", "HSE"]
+    keywords:
+      - "SYSCLK 168 MHz max PLL HSE 4-26 HSI 16 crystal oscillator clock tree PLL_M PLL_N PLL_P PLL_Q"
+      - "ranging from 4 to 26 MHz external clock HSE oscillator"
+
+  spi:
+    triggers: ["SPI"]
+    keywords:
+      - "SPI1 APB2 SPI_CR1 BR[2:0] baud rate prescaler SCK fPCLK"
+      - "RCC_APB2ENR SPI1EN bit12 0x4001 3000 peripheral clock enable"
+
+  usart_baud:
+    triggers: ["波特率", "baud rate", "USART", "BRR", "USARTDIV"]
+    keywords: "USART_BRR USARTDIV baud rate fCK OVER8 DIV_Mantissa DIV_Fraction 16x 8x oversampling"
+
+  timer_bitwidth:
+    triggers: ["TIM2", "TIM5", "位宽", "计数器", "auto-reload", "计数"]
+    keywords: "TIM2 TIM5 32-bit auto-reload counter CNT[31:16] advanced timer general-purpose"
+
+  timer_prescaler:
+    triggers: ["PSC", "预分频", "CK_CNT", "fCK_PSC", "公式", "计算"]
+    keywords:
+      - "CK_CNT fCK_PSC PSC[15:0] prescaler counter clock frequency formula"
+      - "TIMx_PSC prescaler description CK_CNT=fCK_PSC/(PSC+1) TIM2 TIM3 TIM4 TIM5"
+
+  i2c:
+    triggers: ["I2C", "SCL", "Sm", "Fm"]
+    keywords:
+      - "I2C_CCR I2C_TRISE 100 kHz 400 kHz standard fast mode fPCLK1 Sm Fm I2C clock speed"
+      - "Thigh Tlow CCR TPCLK1 TRISE FREQ SMBus duty cycle rise time SCL frequency"
+
+  pll_rcc:
+    triggers: ["PLL", "PLLCFGR", "PPRE", "CFGR", "分频", "输入时钟源"]
+    keywords:
+      - "RCC_PLLCFGR PLLSRC bit22 HSI HSE PLLM PLLN PLLP PLLQ"
+      - "RCC_CFGR PPRE2 PPRE1 HPRE bit13 bit11 bit10 bit8 bit7 bit4 prescaler AHB APB"
+      - "APB2 clock divided high-speed prescaler division factor"
+
+  adc:
+    triggers: ["ADC", "精度", "分辨率", "转换时间"]
+    keywords: "ADC 12-bit resolution Tconv sampling time ADCCLK conversion"
+
+  low_power:
+    triggers: ["低功耗", "睡眠", "停止", "待机", "Standby", "Sleep", "Stop", "唤醒"]
+    keywords: "low-power Sleep Stop Standby mode wakeup WFI WFE PWR_CR PDDS SLEEPDEEP"
+
+  doc_structure:
+    triggers: ["第1章", "第2章", "第", "章", "目录", "文档"]
+    keywords: "Documentation conventions Memory bus architecture chapter table of contents"
+
+  timer_adc_dma:
+    triggers: ["定时器触发", "触发ADC", "DMA搬运", "ADC DMA", "定时器 ADC DMA"]
+    keywords:
+      - "TIMx_CR2 MMS TRGO trigger output ADC_CR2 EXTSEL EXTEN JEXTSEL JEXTEN"
+      - "DMA_SxCR CHSEL channel selection ADC_DR DMA stream peripheral ADC1 DMA2"
+      - "timer update event trigger ADC conversion DMA transfer"
+
+  gpio_addr:
+    triggers: ["GPIO", "基地址", "地址", "0x400"]
+    keywords:
+      - "GPIOA 0x40020000 GPIOB 0x40020400 GPIOC 0x40020800 GPIOD 0x40020C00"
+      - "GPIOE 0x40021000 GPIOF 0x40021400 GPIOG 0x40021800 GPIOH 0x40021C00"
+      - "AHB1 peripheral 0x40020000 memory map boundary"
+
+  peripheral_clock_enable:
+    triggers: ["clock enable", "时钟使能", "clock", "enable"]
+    keywords:
+      - "RCC_AHB1ENR RCC_APB1ENR RCC_APB2ENR peripheral clock enable register"
+      - "GPIOFEN bit5 GPIOAEN bit0 RCC AHB1 clock enable"
+
+  usart_compare:
+    triggers: ["USART1", "USART6", "USART2", "USART3", "UART4", "UART5"]
+    keywords:
+      - "USART1 APB2 PCLK2 USART2 APB1 PCLK1 USART6 APB2 PCLK2 clock source bus"
+      - "USART3 APB1 UART4 APB1 UART5 APB1 peripheral clock PCLK1 PCLK2"
